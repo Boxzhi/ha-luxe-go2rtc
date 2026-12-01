@@ -9,3 +9,7 @@ The current deployed DOM Sync source is still outstanding; historical copies do 
 ## RC publication gate
 
 The production DOM Sync and monitoring card hashes now match the baseline. A local Chromium test passed 11 DOM behavior checks. The verified archive from run 46591677907 (artifact 15460300333) is used directly for the isolated RC publication, not rebuilt. Only the RC tag is allowed. No production tags or branch changes. Real HA tests and rollback remain pending.
+
+## Verified RC image published
+
+Published and pull-verified manifest: sha256:05f7f18f6a5d6f6571b76394d15b3a786be57b14d2aba8e9890af2db5e91c81f. See luxe-go2rtc/DOCS.md for the controlled installation and rollback. No production deployment has occurred.

@@ -1,23 +1,32 @@
-# Luxe go2rtc (HLC7) — 1.9.15-luxe.3
+# Luxe go2rtc 1.10.0-luxe.1-rc.1 — isolated HA acceptance only
 
-This version upgrades the existing official add-on (slug `fee2ccf4_luxe_go2rtc`) without requiring the standalone Recording RC add-on. It is compatible with the existing `/config/go2rtc.yaml` streams and host-network ports.
+This is NOT the production upgrade. Keep the installed 1.9.15-luxe.3 add-on, its data, the original repository and the existing frontend files. Do not replace either JS file with the older version in the source repository.
 
-## Activate server-side recording
+## Verified image
 
-In `/config/go2rtc.yaml`, add alongside existing top-level settings:
+- Registry: ghcr.io/boxzhi/ha-luxe-go2rtc-amd64:1.10.0-luxe.1-rc.1
+- Manifest: sha256:05f7f18f6a5d6f6571b76394d15b3a786be57b14d2aba8e9890af2db5e91c81f
+- Source: 31d9b948d82271976bbc96ee5f0a25e9cf0fa3cc
+- Build: https://github.com/Boxzhi/ha-luxe-go2rtc/actions/runs/46591677907
+- Publication: https://github.com/Boxzhi/ha-luxe-go2rtc/actions/runs/46592527854
 
-```yaml
-luxe_recording:
-  enabled: true
-  directory: /data/luxe-recordings
-```
+## Install without starting
 
-No recording secret is needed. Users already logged into Home Assistant record through the existing Ingress session, so there is no second password dialog. The backend only permits connections forwarded from the Supervisor Ingress peer (`172.30.32.2`); direct LAN access to port 1984 cannot access the recording API. Restart the add-on after editing. Log should include `Luxe recorder enabled`.
+Add the independent repository URL:
+`https://github.com/Boxzhi/ha-luxe-go2rtc#candidate/1.10.0-luxe.1-rc.1`
 
-Update the Home Assistant JS resource by replacing `/config/www/luxe-camera-wall.js` with the [single production file](https://github.com/Boxzhi/go2rtc/blob/luxe/hlc7/www/luxe-camera-wall.js) and cache-bust with `?v=1.1.1-luxe.3`. Continue using `type: custom:luxe-camera-wall`. Click the record button directly after logging in to Home Assistant.
+Identify the app by version 1.10.0-luxe.1-rc.1. Its expected full slug is `81301af6_luxe_go2rtc` for this exact URL; verify it with Supervisor before switching. Install only. Do not start it and disable start on boot and watchdog on the candidate. The old full slug is `fee2ccf4_luxe_go2rtc`.
 
-Remove the *old resource entry* for `luxe-camera-wall-recording-rc.js`; delete its local file and stop the independent RC add-on only after the new card is verified.
+## Controlled test window (only after confirmed backup and rollback readiness)
 
-Temporary files are kept on the add-on's own persistent `/data` until the original 15-minute expiry or the next successful same-camera recording. This does **not** delete MP4s saved to the iPhone Files App.
+A separate test HA instance is preferred if available; avoid duplicated automations or integrations controlling real devices. On the same HA host, both add-ons use host networking and 1984, 8554 and 8555. Never run them concurrently. Save or discard pending videos first; keep a backup of the old add-on and configuration. The two add-ons share /config/go2rtc.yaml but have separate persistent /data directories. No change to stream names or existing config is needed. Disable production watchdog and start-on-boot temporarily, stop the old add-on, confirm stopped, then start the candidate. Check startup log and verify stream availability.
 
-For detailed upgrade and rollback steps, see [full release instructions](https://github.com/Boxzhi/go2rtc/blob/luxe/hlc7/docs/luxe-camera-wall-official-upgrade-1.9.15-luxe.3.md).
+Use the existing v1.1.7-test1 JS and DOM Sync unchanged. For a temporary test card configuration only, set `recording_addon_slug: 81301af6_luxe_go2rtc` after verifying the actual candidate full slug. Leave the production resource URLs untouched. This selects the candidate Ingress for the recording API; playback configuration remains the same if it targets the same HA host ports. Verify actual player source configuration before testing. Do not expose the recording endpoint or bypass Ingress.
+
+## Restore production
+
+Stop the candidate and verify stopped. Restore original card configuration (remove the temporary recording_addon_slug or set it to fee2ccf4_luxe_go2rtc). Start the original 1.9.15-luxe.3 add-on; restore its original start-on-boot/watchdog settings. Check all three streams, audio, and recording through the original Ingress. Leave the candidate stopped. Do not uninstall the production add-on or delete any production storage. Candidate data is separate. A complete rollback rehearsal and real HA acceptance are required before stable publication.
+
+## Acceptance
+
+Validate three real Xiaomi streams; WebRTC/MSE/HLS; audio, fullscreen, PTZ, reconnect, snapshots; independent MP4 recording, manual stop, download, simultaneous recordings, background cancellation, and 15-minute expiration; authenticated Ingress and direct-access rejection; CPU/memory and stability; and rollback. Passing CI does not establish real HA playback or recording compatibility.
