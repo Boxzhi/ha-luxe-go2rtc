@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.10.0-luxe.1-rc.1 — 2026-12-01
+
+- Acceptance candidate: upstream go2rtc 1.10.0 with preserved Luxe HLC7, HEVC/MP4 and server-side recording, plus RTSP stale-session correction.
+- Source CI, race tests, isolated image build, and digest-verified publication passed. Real HA acceptance and rollback rehearsal remain pending.
+- Existing Add-on slug, configuration, data and frontend files unchanged; no duplicate installation needed. Back up before manual upgrade. See DOCS.md.
+- Stable 1.9.15-luxe.3 and latest images are retained; RC publication does not replace them.
+
 ## 1.9.15-luxe.3 — 2026-11-04
 
 - Use Home Assistant's existing authenticated Supervisor Ingress session for recording; no additional recording secret, password, or UI dialog.

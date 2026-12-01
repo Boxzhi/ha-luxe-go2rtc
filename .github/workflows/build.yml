@@ -1,55 +1,45 @@
-name: Build and publish Luxe go2rtc
-
+name: Verify published RC and rollback images (no push)
 on:
   push:
-    branches:
-      - main
+    branches: [main]
     paths:
       - "luxe-go2rtc/**"
       - ".github/workflows/build.yml"
-      - "repository.json"
   workflow_dispatch:
-
 permissions:
   contents: read
-  packages: write
-
-concurrency:
-  group: luxe-go2rtc-image
-  cancel-in-progress: true
-
+  packages: read
 jobs:
-  build-amd64:
-    name: Build Linux AMD64 add-on image
+  verify:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
-      - name: Check out add-on repository
-        uses: actions/checkout@v4
-
-      - name: Normalize GHCR owner
-        id: owner
-        shell: bash
-        run: echo "name=$(echo '${{ github.repository_owner }}' | tr '[:upper:]' '[:lower:]')" >> "$GITHUB_OUTPUT"
-
-      - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v3
-
-      - name: Log in to GitHub Container Registry
+      - uses: docker/setup-buildx-action@v3
+      - name: Authenticate to GHCR with read-only package access
         uses: docker/login-action@v3
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Build and push image
-        uses: docker/build-push-action@v6
-        with:
-          context: ./luxe-go2rtc
-          file: ./luxe-go2rtc/Dockerfile
-          platforms: linux/amd64
-          push: true
-          tags: |
-            ghcr.io/${{ steps.owner.outputs.name }}/ha-luxe-go2rtc-amd64:1.9.15-luxe.3
-            ghcr.io/${{ steps.owner.outputs.name }}/ha-luxe-go2rtc-amd64:latest
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+      - name: Verify existing registry images without rebuilding or publishing
+        shell: bash
+        run: |
+          set -euo pipefail
+          image=ghcr.io/boxzhi/ha-luxe-go2rtc-amd64
+          old_digest='sha256:e8f78cbbd0cefcce959c1a27cd215f4db4d8160bc61f3e0cf7cdbbc393558bca'
+          rc_digest='sha256:05f7f18f6a5d6f6571b76394d15b3a786be57b14d2aba8e9890af2db5e91c81f'
+          for pair in "1.9.15-luxe.3 $old_digest" "latest $old_digest" "1.10.0-luxe.1-rc.1 $rc_digest"; do
+            read -r tag expected <<< "$pair"
+            echo "Inspecting $image:$tag"
+            manifest=$(docker buildx imagetools inspect "$image:$tag" 2>&1) || { printf '%s\n' "$manifest"; exit 1; }
+            printf '%s\n' "$manifest"
+            actual=$(printf '%s\n' "$manifest" | awk '$1=="Digest:" && !seen++ {print $2}')
+            if [ "$actual" != "$expected" ]; then echo "::error::$tag digest mismatch: expected $expected; got $actual"; exit 1; fi
+            test "$actual" = "$expected"
+            echo "$tag: $actual"
+          done
+          docker pull --platform linux/amd64 "$image@$old_digest"
+          docker run --rm --platform linux/amd64 "$image@$old_digest" go2rtc -version | grep -F '1.9.15'
+          docker pull --platform linux/amd64 "$image@$rc_digest"
+          docker run --rm --platform linux/amd64 "$image@$rc_digest" go2rtc -version | grep -F '31d9b94'
+          echo 'Both rollback and RC images are pullable; stable latest remains unchanged.'

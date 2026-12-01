@@ -1,8 +1,8 @@
 name: Luxe go2rtc (HLC7)
 slug: luxe_go2rtc
-description: go2rtc 1.9.15 with Luxe HLC7 fixes and server-side Xiaomi Camera recording
-version: 1.9.15-luxe.3
-url: https://github.com/Boxzhi/go2rtc/tree/luxe/hlc7
+description: Candidate go2rtc 1.10.0 with Luxe HLC7 fixes and server-side Xiaomi Camera recording
+version: 1.10.0-luxe.1-rc.1
+url: https://github.com/Boxzhi/go2rtc/tree/31d9b948d82271976bbc96ee5f0a25e9cf0fa3cc
 image: ghcr.io/boxzhi/ha-luxe-go2rtc-{arch}
 arch:
   - amd64
