@@ -1,0 +1,83 @@
+name: Publish verified RC image only
+
+on:
+  push:
+    branches:
+      - candidate/1.10.0-luxe.1-rc.1
+    paths:
+      - .github/workflows/publish-rc.yml
+
+permissions:
+  contents: read
+  actions: read
+  packages: write
+
+concurrency:
+  group: luxe-go2rtc-rc1-publication
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/candidate/1.10.0-luxe.1-rc.1'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      RC_TAG: ghcr.io/boxzhi/ha-luxe-go2rtc-amd64:1.10.0-luxe.1-rc.1
+      LOCAL_TAG: luxe-go2rtc-candidate:1.10.0-luxe.1-rc.1
+      SOURCE_SHA: 31d9b948d82271976bbc96ee5f0a25e9cf0fa3cc
+    steps:
+      - name: Download exact successful candidate artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: luxe-go2rtc-amd64-1.10.0-luxe.1-rc.1
+          run-id: 46591677907
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: candidate
+      - name: Verify archived source and image
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd candidate
+          sha256sum -c SHA256SUMS
+          test "$(cat source-sha.txt)" = "$SOURCE_SHA"
+          docker load -i luxe-go2rtc-amd64.tar.gz
+          test "$(docker image inspect --format '{{.Id}}' "$LOCAL_TAG")" = "$(cat image-id.txt)"
+          docker run --rm "$LOCAL_TAG" go2rtc -version | grep -F '1.10.0'
+          docker image tag "$LOCAL_TAG" "$RC_TAG"
+      - name: Log in to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Refuse to overwrite existing candidate tag
+        shell: bash
+        run: |
+          set -euo pipefail
+          if docker manifest inspect "$RC_TAG" >/tmp/rc-manifest.json 2>/tmp/rc-manifest.err; then
+            echo "Candidate tag already exists; refusing overwrite."
+            exit 1
+          fi
+          cat /tmp/rc-manifest.err
+          grep -Eiq 'manifest unknown|no such manifest|manifest_unknown' /tmp/rc-manifest.err
+      - name: Push RC tag and verify pulled image by manifest digest
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker push "$RC_TAG" | tee push.log
+          digest=$(sed -nE 's/.*digest: (sha256:[a-f0-9]{64}).*/\1/p' push.log | tail -1)
+          test -n "$digest"
+          image="${RC_TAG%:*}@$digest"
+          docker pull "$image"
+          test "$(docker image inspect --format '{{.Id}}' "$image")" = "$(cat candidate/image-id.txt)"
+          docker run --rm "$image" go2rtc -version
+          mkdir -p published
+          printf '%s\n' "$image" > published/manifest-digest.txt
+          cp candidate/image-id.txt candidate/source-sha.txt published/
+          echo "Published exact CI-verified RC: $image" >> "$GITHUB_STEP_SUMMARY"
+          echo "$image"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rc1-publication-proof
+          path: published/
+          if-no-files-found: error
