@@ -2,7 +2,7 @@
 
 ARG GO_VERSION=1.27
 ARG PYTHON_VERSION=3.13
-ARG GO2RTC_REF=c98fb800dfcc901a38dd41c1262e1bc1a0f0668c
+ARG GO2RTC_REF=31d9b948d82271976bbc96ee5f0a25e9cf0fa3cc
 
 # Build the exact, CI-verified Luxe go2rtc source revision.
 FROM --platform=$BUILDPLATFORM golang:${GO_VERSION}-alpine AS build
@@ -19,7 +19,8 @@ WORKDIR /src
 RUN git init . \
     && git remote add origin https://github.com/Boxzhi/go2rtc.git \
     && git fetch --depth=1 origin "${GO2RTC_REF}" \
-    && git checkout --detach FETCH_HEAD
+    && git checkout --detach FETCH_HEAD \
+    && test "$(git rev-parse HEAD)" = "${GO2RTC_REF}"
 
 RUN --mount=type=cache,target=/go/pkg/mod go mod download
 RUN --mount=type=cache,target=/root/.cache/go-build \
