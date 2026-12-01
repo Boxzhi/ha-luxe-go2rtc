@@ -4,6 +4,9 @@ on:
   push:
     branches:
       - candidate/1.10.0-luxe.1-rc.1
+    paths:
+      - luxe-go2rtc/Dockerfile
+      - luxe-go2rtc/config.yaml
   workflow_dispatch:
 
 permissions:
