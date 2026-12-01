@@ -1,4 +1,4 @@
-name: Verify rollback and expose RC through existing repository
+name: Verify rollback and RC images before in-place update
 
 on:
   push:
@@ -8,7 +8,8 @@ on:
       - .github/workflows/promote-in-place-rc.yml
 
 permissions:
-  contents: write
+  contents: read
+  packages: read
 
 concurrency:
   group: luxe-go2rtc-rc1-main-metadata
@@ -24,6 +25,12 @@ jobs:
         with:
           fetch-depth: 0
       - uses: docker/setup-buildx-action@v3
+      - name: Authenticate to GHCR with read-only package access
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
       - name: Verify old and candidate images without any registry write
         shell: bash
         run: |
@@ -33,7 +40,11 @@ jobs:
           rc_digest='sha256:05f7f18f6a5d6f6571b76394d15b3a786be57b14d2aba8e9890af2db5e91c81f'
           for pair in "1.9.15-luxe.3 $old_digest" "latest $old_digest" "1.10.0-luxe.1-rc.1 $rc_digest"; do
             read -r tag expected <<< "$pair"
-            actual=$(docker buildx imagetools inspect "$image:$tag" | awk '$1=="Digest:" {print $2; exit}')
+            echo "Inspecting $image:$tag"
+            manifest=$(docker buildx imagetools inspect "$image:$tag" 2>&1) || { printf '%s\n' "$manifest"; exit 1; }
+            printf '%s\n' "$manifest"
+            actual=$(printf '%s\n' "$manifest" | awk '$1=="Digest:" && !seen++ {print $2}')
+            if [ "$actual" != "$expected" ]; then echo "::error::$tag digest mismatch: expected $expected; got $actual"; exit 1; fi
             test "$actual" = "$expected"
             echo "$tag: $actual"
           done
@@ -42,21 +53,18 @@ jobs:
           docker pull --platform linux/amd64 "$image@$rc_digest"
           docker run --rm --platform linux/amd64 "$image@$rc_digest" go2rtc -version | grep -F '31d9b94'
           echo 'Both rollback and RC images are pullable; stable latest remains unchanged.'
-      - name: Expose the prepared RC metadata in the existing repository
+      - name: Verify prepared metadata is ready for fast-forward
         shell: bash
         env:
           EXPECTED_MAIN: 113683967fb058bd200c2bcde6c301e0e5afb342
-          PREPARED: 3ce2457c7f72e7c93225cfa13699b8c0939fe393
+          PREPARED: 16ca0ad63e04d3c261433d903da8c41952260f63
         run: |
           set -euo pipefail
           git fetch origin main
           test "$(git rev-parse origin/main)" = "$EXPECTED_MAIN"
           test "$(git rev-parse "$PREPARED^")" = "$EXPECTED_MAIN"
-          test "$(git rev-list --count "$EXPECTED_MAIN..$PREPARED")" = 1
           actual=$(git diff --name-only "$EXPECTED_MAIN" "$PREPARED" | sort)
           expected=$(printf '%s\n' .github/workflows/build.yml luxe-go2rtc/CHANGELOG.md luxe-go2rtc/DOCS.md luxe-go2rtc/Dockerfile luxe-go2rtc/config.yaml | sort)
           test "$actual" = "$expected"
           git show "$PREPARED:luxe-go2rtc/config.yaml" | grep -Fx 'version: 1.10.0-luxe.1-rc.1'
-          git push origin "$PREPARED:refs/heads/main"
-          test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$PREPARED"
-          echo 'Existing repository now exposes RC metadata. No registry tag was overwritten.' >> "$GITHUB_STEP_SUMMARY"
+          echo "Verified prepared commit: $PREPARED"
