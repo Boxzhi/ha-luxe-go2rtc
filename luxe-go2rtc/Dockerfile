@@ -2,7 +2,7 @@
 
 ARG GO_VERSION=1.27
 ARG PYTHON_VERSION=3.13
-ARG GO2RTC_REF=31d9b948d82271976bbc96ee5f0a25e9cf0fa3cc
+ARG GO2RTC_REF=fc2763438f7964b49fbad2323fe16461c2c3c1c2
 
 # Build the exact, CI-verified Luxe go2rtc source revision.
 FROM --platform=$BUILDPLATFORM golang:${GO_VERSION}-alpine AS build

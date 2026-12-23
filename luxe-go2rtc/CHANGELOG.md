@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.11.0-luxe.1-rc.1 — 2026-12-23
+
+- Synced base to upstream go2rtc `v1.11.0` (`085d6ab`) while preserving all Luxe HLC7 HD probe/CS2 fixes, HEVC `hvc1` MP4 muxing, Supervisor Ingress server-side recording, and RTSP stale-session protection.
+- Added Xiaomi `MISS` two-way audio speaker release (`StopUnusedTracks` / `cmdSpeakerStop 0x108`) and concurrent track serialization safety when a talk backchannel disconnects while live video or recording continues.
+- Existing Add-on slug (`luxe_go2rtc`), configuration, persistent `/data`, and rollback images (`1.9.15-luxe.3`, `latest`, and `1.10.0-luxe.1-rc.1`) remain untouched.
+
 ## 1.10.0-luxe.1-rc.1 — 2026-12-01
 
 - Acceptance candidate: upstream go2rtc 1.10.0 with preserved Luxe HLC7, HEVC/MP4 and server-side recording, plus RTSP stale-session correction.
